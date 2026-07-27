@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Login - Task Tracker Lite</title>
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+  <nav>
+    <div><strong>Task Tracker Lite</strong></div>
+    <div><a href="/login">Login</a><a href="/register">Register</a></div>
+  </nav>
+  <div class="container">
+    <div class="card" style="max-width:420px; margin:60px auto;">
+      <h1>Login</h1>
+      <form id="loginForm">
+        <label>Email</label>
+        <input type="email" id="email" required>
+        <label>Password</label>
+        <input type="password" id="password" required>
+        <p class="error" id="errorMsg"></p>
+        <button type="submit">Login</button>
+      </form>
+      <p class="hint">No account? <a href="/register">Register here</a></p>
+    </div>
+  </div>
+
+  <script>
+    document.getElementById('loginForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const email = document.getElementById('email').value;
+      const password = document.getElementById('password').value;
+      const errorEl = document.getElementById('errorMsg');
+      errorEl.textContent = '';
+
+      const res = await fetch('/api/auth/login', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify({ email, password })
+      });
+
+      if (res.ok) {
+        window.location.href = '/';
+      } else {
+        const data = await res.json().catch(() => ({}));
+        errorEl.textContent = data.detail || 'Login failed';
+      }
+    });
+  </script>
+</body>
+</html>

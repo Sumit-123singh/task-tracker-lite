@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>My Tasks - Task Tracker Lite</title>
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+  <nav>
+    <div><strong>Task Tracker Lite</strong></div>
+    <div>
+      <a href="/tasks">My Tasks</a>
+      {% if user.role.value == "admin" %}<a href="/categories">Categories</a><a href="/admin">Admin Dashboard</a>{% endif %}
+      <a href="#" id="logoutLink">Logout ({{ user.name }})</a>
+    </div>
+  </nav>
+  <div class="container">
+    <div class="card">
+      <h1 id="formTitle">Add a task</h1>
+      <form id="taskForm" class="inline-form">
+        <input type="hidden" id="taskId">
+        <div>
+          <label>Title</label>
+          <input type="text" id="title" required>
+        </div>
+        <div>
+          <label>Description</label>
+          <input type="text" id="description">
+        </div>
+        <div>
+          <label>Status</label>
+          <select id="status">
+            <option value="Todo">Todo</option>
+            <option value="Doing">Doing</option>
+            <option value="Done">Done</option>
+          </select>
+        </div>
+        <div>
+          <label>Due date</label>
+          <input type="datetime-local" id="dueDate" required>
+        </div>
+        <div>
+          <label>Category</label>
+          <select id="category"></select>
+        </div>
+        <button type="submit" id="submitBtn">Add Task</button>
+        <button type="button" id="cancelEditBtn" style="display:none; background:#6b7280;">Cancel</button>
+      </form>
+      <p class="error" id="errorMsg"></p>
+    </div>
+
+    <div class="card">
+      <h2>My tasks</h2>
+      <table>
+        <thead>
+          <tr><th>Title</th><th>Category</th><th>Status</th><th>Due date</th><th>Actions</th></tr>
+        </thead>
+        <tbody id="taskRows"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <script>
+    let categories = [];
+
+    async function loadCategories() {
+      const res = await fetch('/api/categories/', { credentials: 'include' });
+      if (res.ok) categories = await res.json();
+      const sel = document.getElementById('category');
+      sel.innerHTML = '<option value="">-- none --</option>' +
+        categories.map(c => `<option value="${c.id}">${c.name}</option>`).join('');
+    }
+
+    function categoryName(id) {
+      const c = categories.find(c => c.id === id);
+      return c ? c.name : '-';
+    }
+
+    function isOverdue(dueDate) {
+      return new Date(dueDate) < new Date();
+    }
+
+    function badgeClass(status, overdue) {
+      if (overdue) return 'badge overdue';
+      return 'badge ' + status.toLowerCase();
+    }
+
+    async function loadTasks() {
+      const res = await fetch('/api/tasks/', { credentials: 'include' });
+      if (res.status === 401) { window.location.href = '/login'; return; }
+      const tasks = await res.json();
+      const rows = document.getElementById('taskRows');
+      rows.innerHTML = tasks.map(t => {
+        const overdue = isOverdue(t.due_date) && t.status !== 'Done';
+        return `<tr>
+          <td>${t.title}</td>
+          <td>${categoryName(t.category_id)}</td>
+          <td><span class="${badgeClass(t.status, overdue)}">${t.status}${overdue ? ' (overdue)' : ''}</span></td>
+          <td>${new Date(t.due_date).toLocaleString()}</td>
+          <td>
+            <button onclick='editTask(${JSON.stringify(t)})'>Edit</button>
+            <button class="danger" onclick="deleteTask(${t.id})">Delete</button>
+          </td>
+        </tr>`;
+      }).join('');
+    }
+
+    function editTask(t) {
+      document.getElementById('formTitle').textContent = 'Edit task';
+      document.getElementById('taskId').value = t.id;
+      document.getElementById('title').value = t.title;
+      document.getElementById('description').value = t.description || '';
+      document.getElementById('status').value = t.status;
+      document.getElementById('dueDate').value = t.due_date.slice(0, 16);
+      document.getElementById('category').value = t.category_id || '';
+      document.getElementById('submitBtn').textContent = 'Save changes';
+      document.getElementById('cancelEditBtn').style.display = 'inline-block';
+    }
+
+    function resetForm() {
+      document.getElementById('formTitle').textContent = 'Add a task';
+      document.getElementById('taskForm').reset();
+      document.getElementById('taskId').value = '';
+      document.getElementById('submitBtn').textContent = 'Add Task';
+      document.getElementById('cancelEditBtn').style.display = 'none';
+    }
+
+    document.getElementById('cancelEditBtn').addEventListener('click', resetForm);
+
+    async function deleteTask(id) {
+      if (!confirm('Delete this task?')) return;
+      await fetch(`/api/tasks/${id}`, { method: 'DELETE', credentials: 'include' });
+      loadTasks();
+    }
+
+    document.getElementById('taskForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const id = document.getElementById('taskId').value;
+      const payload = {
+        title: document.getElementById('title').value,
+        description: document.getElementById('description').value,
+        status: document.getElementById('status').value,
+        due_date: document.getElementById('dueDate').value,
+        category_id: document.getElementById('category').value ? Number(document.getElementById('category').value) : null,
+      };
+      const errorEl = document.getElementById('errorMsg');
+      errorEl.textContent = '';
+
+      const res = await fetch(id ? `/api/tasks/${id}` : '/api/tasks/', {
+        method: id ? 'PUT' : 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify(payload),
+      });
+
+      if (res.ok) {
+        resetForm();
+        loadTasks();
+      } else {
+        const data = await res.json().catch(() => ({}));
+        errorEl.textContent = data.detail || 'Something went wrong';
+      }
+    });
+
+    document.getElementById('logoutLink').addEventListener('click', async (e) => {
+      e.preventDefault();
+      await fetch('/api/auth/logout', { method: 'POST', credentials: 'include' });
+      window.location.href = '/login';
+    });
+
+    (async () => {
+      await loadCategories();
+      await loadTasks();
+    })();
+  </script>
+</body>
+</html>

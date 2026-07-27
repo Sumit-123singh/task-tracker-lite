@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Categories - Task Tracker Lite</title>
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+  <nav>
+    <div><strong>Task Tracker Lite</strong></div>
+    <div>
+      <a href="/tasks">My Tasks</a>
+      <a href="/categories">Categories</a>
+      <a href="/admin">Admin Dashboard</a>
+      <a href="#" id="logoutLink">Logout ({{ user.name }})</a>
+    </div>
+  </nav>
+  <div class="container">
+    <div class="card">
+      <h1 id="formTitle">Add category</h1>
+      <form id="categoryForm" class="inline-form">
+        <input type="hidden" id="categoryId">
+        <div>
+          <label>Name</label>
+          <input type="text" id="name" required>
+        </div>
+        <div>
+          <label>Description</label>
+          <input type="text" id="description">
+        </div>
+        <button type="submit" id="submitBtn">Add Category</button>
+        <button type="button" id="cancelEditBtn" style="display:none; background:#6b7280;">Cancel</button>
+      </form>
+      <p class="error" id="errorMsg"></p>
+    </div>
+
+    <div class="card">
+      <h2>Categories</h2>
+      <table>
+        <thead><tr><th>Name</th><th>Description</th><th>Actions</th></tr></thead>
+        <tbody id="categoryRows"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <script>
+    async function loadCategories() {
+      const res = await fetch('/api/categories/', { credentials: 'include' });
+      if (res.status === 401) { window.location.href = '/login'; return; }
+      const categories = await res.json();
+      document.getElementById('categoryRows').innerHTML = categories.map(c => `
+        <tr>
+          <td>${c.name}</td>
+          <td>${c.description || ''}</td>
+          <td>
+            <button onclick='editCategory(${JSON.stringify(c)})'>Edit</button>
+            <button class="danger" onclick="deleteCategory(${c.id})">Delete</button>
+          </td>
+        </tr>`).join('');
+    }
+
+    function editCategory(c) {
+      document.getElementById('formTitle').textContent = 'Edit category';
+      document.getElementById('categoryId').value = c.id;
+      document.getElementById('name').value = c.name;
+      document.getElementById('description').value = c.description || '';
+      document.getElementById('submitBtn').textContent = 'Save changes';
+      document.getElementById('cancelEditBtn').style.display = 'inline-block';
+    }
+
+    function resetForm() {
+      document.getElementById('formTitle').textContent = 'Add category';
+      document.getElementById('categoryForm').reset();
+      document.getElementById('categoryId').value = '';
+      document.getElementById('submitBtn').textContent = 'Add Category';
+      document.getElementById('cancelEditBtn').style.display = 'none';
+    }
+    document.getElementById('cancelEditBtn').addEventListener('click', resetForm);
+
+    async function deleteCategory(id) {
+      if (!confirm('Delete this category?')) return;
+      await fetch(`/api/categories/${id}`, { method: 'DELETE', credentials: 'include' });
+      loadCategories();
+    }
+
+    document.getElementById('categoryForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const id = document.getElementById('categoryId').value;
+      const payload = {
+        name: document.getElementById('name').value,
+        description: document.getElementById('description').value,
+      };
+      const errorEl = document.getElementById('errorMsg');
+      errorEl.textContent = '';
+
+      const res = await fetch(id ? `/api/categories/${id}` : '/api/categories/', {
+        method: id ? 'PUT' : 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify(payload),
+      });
+
+      if (res.ok) {
+        resetForm();
+        loadCategories();
+      } else {
+        const data = await res.json().catch(() => ({}));
+        errorEl.textContent = data.detail || 'Something went wrong';
+      }
+    });
+
+    document.getElementById('logoutLink').addEventListener('click', async (e) => {
+      e.preventDefault();
+      await fetch('/api/auth/logout', { method: 'POST', credentials: 'include' });
+      window.location.href = '/login';
+    });
+
+    loadCategories();
+  </script>
+</body>
+</html>

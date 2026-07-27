@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Admin Dashboard - Task Tracker Lite</title>
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+  <nav>
+    <div><strong>Task Tracker Lite</strong></div>
+    <div>
+      <a href="/tasks">My Tasks</a>
+      <a href="/categories">Categories</a>
+      <a href="/admin">Admin Dashboard</a>
+      <a href="#" id="logoutLink">Logout ({{ user.name }})</a>
+    </div>
+  </nav>
+  <div class="container">
+    <div class="card">
+      <h1>All tasks</h1>
+      <div class="filters">
+        <div>
+          <label>User ID</label>
+          <input type="number" id="filterUserId" placeholder="e.g. 3">
+        </div>
+        <div>
+          <label>Status</label>
+          <select id="filterStatus">
+            <option value="">Any</option>
+            <option value="Todo">Todo</option>
+            <option value="Doing">Doing</option>
+            <option value="Done">Done</option>
+          </select>
+        </div>
+        <div>
+          <label>Due after</label>
+          <input type="datetime-local" id="filterDueAfter">
+        </div>
+        <div>
+          <label>Due before</label>
+          <input type="datetime-local" id="filterDueBefore">
+        </div>
+        <div>
+          <label>&nbsp;</label>
+          <button id="applyFilters">Apply filters</button>
+        </div>
+        <div>
+          <label>&nbsp;</label>
+          <button id="clearFilters" style="background:#6b7280;">Clear</button>
+        </div>
+      </div>
+
+      <table>
+        <thead>
+          <tr><th>Title</th><th>Owner</th><th>Status</th><th>Due date</th></tr>
+        </thead>
+        <tbody id="taskRows"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <script>
+    function isOverdue(dueDate, status) {
+      return status !== 'Done' && new Date(dueDate) < new Date();
+    }
+    function badgeClass(status, overdue) {
+      if (overdue) return 'badge overdue';
+      return 'badge ' + status.toLowerCase();
+    }
+
+    async function loadTasks() {
+      const params = new URLSearchParams();
+      const userId = document.getElementById('filterUserId').value;
+      const status = document.getElementById('filterStatus').value;
+      const dueAfter = document.getElementById('filterDueAfter').value;
+      const dueBefore = document.getElementById('filterDueBefore').value;
+      if (userId) params.append('user_id', userId);
+      if (status) params.append('status', status);
+      if (dueAfter) params.append('due_after', dueAfter);
+      if (dueBefore) params.append('due_before', dueBefore);
+
+      const res = await fetch(`/api/admin/tasks?${params.toString()}`, { credentials: 'include' });
+      if (res.status === 401) { window.location.href = '/login'; return; }
+      if (res.status === 403) { window.location.href = '/tasks'; return; }
+      const tasks = await res.json();
+
+      document.getElementById('taskRows').innerHTML = tasks.map(t => {
+        const overdue = isOverdue(t.due_date, t.status);
+        return `<tr>
+          <td>${t.title}</td>
+          <td>${t.owner_name} (${t.owner_email})</td>
+          <td><span class="${badgeClass(t.status, overdue)}">${t.status}${overdue ? ' (overdue)' : ''}</span></td>
+          <td>${new Date(t.due_date).toLocaleString()}</td>
+        </tr>`;
+      }).join('');
+    }
+
+    document.getElementById('applyFilters').addEventListener('click', loadTasks);
+    document.getElementById('clearFilters').addEventListener('click', () => {
+      document.getElementById('filterUserId').value = '';
+      document.getElementById('filterStatus').value = '';
+      document.getElementById('filterDueAfter').value = '';
+      document.getElementById('filterDueBefore').value = '';
+      loadTasks();
+    });
+
+    document.getElementById('logoutLink').addEventListener('click', async (e) => {
+      e.preventDefault();
+      await fetch('/api/auth/logout', { method: 'POST', credentials: 'include' });
+      window.location.href = '/login';
+    });
+
+    loadTasks();
+  </script>
+</body>
+</html>
