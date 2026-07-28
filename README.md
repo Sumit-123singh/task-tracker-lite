@@ -6,7 +6,7 @@ an admin dashboard with filters. Built with **FastAPI** (MVC structure), **Postg
 JWT auth, and a basic server-rendered HTML/CSS frontend (Jinja2, no framework).
 
 ## Demo video
-`[ADD YOUR DEMO VIDEO LINK HERE]`
+https://drive.google.com/file/d/1UWASXmtnGJvqBPPIf40cwR0ivBWxl447/view?usp=drive_link
 
 ## Tech stack
 - **Backend:** FastAPI, SQLAlchemy, Pydantic
